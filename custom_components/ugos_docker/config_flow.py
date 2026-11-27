@@ -1,6 +1,7 @@
 """Config and options flows for UGREEN Docker."""
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import voluptuous as vol
@@ -9,6 +10,9 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.data_entry_flow import FlowResult
 
 from .api import UgosAuthError, UgosDockerClient, UgosError
+
+_LOGGER = logging.getLogger(__name__)
+
 from .const import (
     CONF_HOST, CONF_PORT, CONF_SCAN_INTERVAL, CONF_USE_SSL, CONF_VERIFY_SSL,
     DEFAULT_PORT_HTTPS, DEFAULT_SCAN_INTERVAL, DOMAIN, MIN_SCAN_INTERVAL,
@@ -39,7 +43,8 @@ class UgosDockerConfigFlow(ConfigFlow, domain=DOMAIN):
                 await UgosDockerClient(self.hass, cleaned).async_validate()
             except UgosAuthError:
                 errors["base"] = "invalid_auth"
-            except UgosError:
+            except UgosError as err:
+                _LOGGER.warning("UGOS setup validation failed: %s", err)
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(f"{cleaned[CONF_HOST].lower()}:{cleaned[CONF_PORT]}")
@@ -59,7 +64,8 @@ class UgosDockerConfigFlow(ConfigFlow, domain=DOMAIN):
                 await UgosDockerClient(self.hass, data).async_validate()
             except UgosAuthError:
                 errors["base"] = "invalid_auth"
-            except UgosError:
+            except UgosError as err:
+                _LOGGER.warning("UGOS reauthentication validation failed: %s", err)
                 errors["base"] = "cannot_connect"
             else:
                 return self.async_update_reload_and_abort(self._reauth_entry, data_updates=user_input)

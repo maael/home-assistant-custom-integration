@@ -99,8 +99,12 @@ class UgosDockerClient:
                         if error is None:
                             return payload["data"]
             except (aiohttp.ClientError, asyncio.TimeoutError) as err:
-                # Do not expose a URL: it includes the query token.
-                raise UgosError(f"Cannot reach UGOS at {path}") from err
+                # Do not expose the transport message/URL: authenticated URLs
+                # contain the live query token. The exception class is enough
+                # to diagnose TLS, timeout, reset, and connector failures.
+                raise UgosError(
+                    f"Cannot reach UGOS at {path} ({type(err).__name__})"
+                ) from err
 
             if not error.authentication or attempt:
                 raise error
@@ -151,7 +155,12 @@ class UgosDockerClient:
                         raise UgosAuthError()
                     payload = await response.json(content_type=None)
             except (aiohttp.ClientError, asyncio.TimeoutError) as err:
-                raise UgosError("Cannot connect to UGOS") from err
+                # This phase has no session token yet. Still avoid logging the
+                # original exception because transport libraries may render a
+                # URL; only retain its safe class name.
+                raise UgosError(
+                    f"Cannot connect to UGOS ({type(err).__name__})"
+                ) from err
             error = self._envelope_error(payload, "verify/login")
             if error:
                 raise error
